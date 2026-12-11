@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SynthForge — Synthetic Tabular Data Studio</title><link rel="stylesheet" href="styles.css"></head>
+<body>
+<aside><div class="brand"><span class="logo">◆</span><div><b>SynthForge</b><small>Offline synthetic data</small></div></div>
+<nav>
+<button data-v="dashboard" class="on">▦ Dashboard</button>
+<button data-v="data">⛁ Data Input</button>
+<button data-v="generate">✦ Generate</button>
+<button data-v="evaluation">◎ Evaluation</button>
+<button data-v="scope">☰ Scope</button></nav>
+<div class="theme-control"><span>Appearance</span><button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false"><span id="themeIcon" aria-hidden="true">☾</span><span id="themeLabel">Dark mode</span></button></div>
+<div class="foot">100% local · statistical methods<br>No models, APIs or network</div></aside>
+<main>
+<section class="view on" id="v-dashboard">
+<header><h1>Dashboard</h1><p>Start with your own CSV or one of the sample datasets, then configure exactly what to generate.</p><div class="row"><button class="btn pri" data-go="data">Load or choose a dataset</button><button class="btn" data-go="generate">Configure generation</button><button class="btn export-btn" id="dlDash" disabled>⬇ Export synthetic CSV</button><span class="mut small" id="exportStatus">Generate data to enable CSV export.</span></div></header>
+<div class="kpis"><div class="card kpi"><span>Source rows</span><b id="kReal">—</b></div><div class="card kpi"><span>Synthetic rows</span><b id="kSyn">—</b></div><div class="card kpi"><span>Best generator</span><b id="kGen">—</b></div><div class="card kpi"><span>Repair attempts</span><b id="kAtt">—</b></div></div>
+<div class="grid2"><div class="card"><h3>Trust Score</h3><div class="gwrap"><div class="gauge" id="gauge"><div><b id="gVal">—</b><small>/ 100</small></div></div><div class="gtxt"><p id="gStatus" class="mut">Run a generation to see the score.</p><code>Trust = 0.35·F + 0.40·U + 0.25·P</code></div></div></div>
+<div class="card"><h3>Components (F · U · P)</h3><canvas id="cComp"></canvas></div></div>
+<div class="grid2"><div class="card"><h3>Class balance: real vs synthetic</h3><canvas id="cBal"></canvas></div>
+<div class="card"><h3>Workflow</h3><ol class="steps"><li><a data-go="data">Load a CSV or sample dataset</a></li><li><a data-go="generate">Describe or configure generation</a></li><li><a data-go="evaluation">Review fidelity, utility, privacy</a></li><li><a data-go="generate">Export synthetic CSV</a></li></ol></div></div>
+</section>
+
+<section class="view" id="v-data">
+<header><h1>Data Input</h1><p>Upload a CSV or start from a built-in sample.</p></header>
+<div class="card"><div class="row"><label class="btn pri">Upload CSV<input type="file" id="file" accept=".csv,text/csv" hidden></label>
+<button class="btn" id="sBank">Sample: Banking</button><button class="btn" id="sHealth">Sample: Healthcare</button>
+<span class="mut" id="dName">No dataset loaded</span></div>
+<div class="drop" id="drop">or drag &amp; drop a .csv file here</div></div>
+<div class="card" id="dInfo" hidden><div class="row"><label>Target column (binary)<select id="tSel"></select></label><div id="dStats" class="chips"></div></div>
+<h3>Preview (first 10 rows)</h3><div class="tw"><table id="prev"></table></div></div>
+</section>
+
+<section class="view" id="v-generate">
+<header><h1>Generate</h1><p>Natural-language request, generators, rare-class control and self-repair.</p><p class="dataset-context" id="genDataset">No dataset loaded. Load a CSV or choose a sample from Data Input.</p></header>
+<div class="card"><h3>Natural-language request</h3>
+<p class="mut small">A loaded CSV is always kept. Banking or healthcare keywords only select a sample when no dataset is loaded; use Data Input to switch datasets.</p>
+<textarea id="nl" rows="2">Generate 1000 rows with a trust score above 85.</textarea>
+<div class="row"><button class="btn" id="nlParse">Parse request</button><button class="btn pri" id="nlRun">Parse &amp; generate</button></div><div class="chips" id="nlChips"></div></div>
+<div class="card"><h3>Parameters</h3><div class="form">
+<label>Rows to generate<input type="number" id="pN" value="1000" min="10" max="50000"></label>
+<label>Minority class %<input type="number" id="pPct" step="0.5" min="0.5" max="50" placeholder="keep original"></label>
+<label>Generator<select id="pGen"><option value="gaussian">Gaussian (multivariate)</option><option value="bootstrap">Bootstrap + noise</option><option value="independent">Independent sampling</option></select></label>
+<label>Bootstrap noise <output id="nOut">0.15</output><input type="range" id="pNoise" min="0" max="0.6" step="0.01" value="0.15"></label>
+<label>Trust target<input type="number" id="pTgt" value="85" min="1" max="100"></label>
+<label class="chk"><input type="checkbox" id="pRep" checked> Self-repair</label></div>
+<div class="row"><button class="btn pri" id="go">Generate &amp; evaluate</button><button class="btn export-btn" id="dl" disabled>⬇ Export CSV</button><span class="mut" id="gMsg"></span></div></div>
+<div class="card"><h3>Filter source rows</h3><p class="mut small">One condition per line; all conditions are combined with AND. Use numeric comparisons or exact category matches, for example <code>age &gt;= 25</code> and <code>channel = online</code>. Filters apply to both generation and evaluation. At least 30 rows and both target classes must remain.</p><textarea id="pFilters" rows="3" placeholder="age >= 25&#10;channel = online"></textarea></div>
+<div class="card"><h3>Add calculated columns</h3><div class="form auto-form"><label>Automatically add derived columns<input type="number" id="pAutoN" value="100" min="0" max="100" step="1"></label><p class="mut small auto-note">Default: 100. SynthForge builds extra features from your columns using scaling, buckets, category indicators, and combinations. These are derived features, not new independently observed facts; they are included in preview and CSV, but not quality scores. Say “add 20 related columns” in your request to override the count, or set this to 0 to turn them off.</p></div><p class="mut small">You can also define named formulas below. One formula per line; use numeric source columns.</p><textarea id="pFormula" rows="4" placeholder="debt_ratio = ratio(balance,income)&#10;annual_income = product(income,12)&#10;income_band = bucket(income)&#10;high_income = flag(income>80000)"></textarea><p class="mut small formula-help">Supported formulas: <code>sum(a,b)</code>, <code>diff(a,b)</code>, <code>product(a,b)</code>, <code>ratio(a,b)</code>, <code>bucket(a)</code> (low/mid/high thirds), and <code>flag(a&gt;value)</code> (yes/no).</p></div>
+<div class="card"><h3>Attempts</h3><div class="tw"><table id="attT"><tr><td class="mut">No attempts yet.</td></tr></table></div></div>
+<div class="card"><h3>Synthetic data preview</h3><p class="mut small" id="synNote"></p><div class="tw"><table id="synPrev"><tr><td class="mut">Nothing generated yet.</td></tr></table></div></div>
+</section>
+
+<section class="view" id="v-evaluation">
+<header><h1>Evaluation</h1><p id="eSub">Generate data to see results.</p><button class="btn pri export-btn" id="dlEval" disabled>⬇ Export evaluated data as CSV</button></header>
+<div class="kpis"><div class="card kpi"><span>Fidelity F</span><b id="sF">—</b></div><div class="card kpi"><span>Utility U</span><b id="sU">—</b></div><div class="card kpi"><span>Privacy P</span><b id="sP">—</b></div><div class="card kpi acc"><span>Trust</span><b id="sT">—</b></div></div>
+<div class="grid2"><div class="card"><div class="row sp"><h3>Distribution</h3><select id="colSel"></select></div><canvas id="cHist"></canvas></div>
+<div class="card"><h3>Per-column fidelity (1 − KS / TV)</h3><canvas id="cFid"></canvas></div></div>
+<div class="grid2"><div class="card"><h3>Correlation difference |real − synthetic|</h3><canvas id="cCorr"></canvas></div>
+<div class="card"><h3>Utility — AUC on held-out real data</h3><canvas id="cUtil"></canvas><p class="mut small" id="uTxt"></p></div></div>
+<div class="grid2"><div class="card"><h3>Privacy — nearest-record distance</h3><canvas id="cPriv"></canvas><p class="mut small" id="pTxt"></p></div>
+<div class="card"><h3>Self-repair attempts (Trust)</h3><canvas id="cAtt"></canvas></div></div>
+<div class="card"><h3>Column comparison</h3><div class="tw"><table id="cmp"></table></div></div>
+</section>
+
+<section class="view" id="v-scope">
+<header><h1>Scope</h1><p>What this offline build implements, and what it does not.</p></header>
+<div class="card"><h3>How the workflow works</h3><ol class="steps method-steps"><li><b>Load and validate:</b> upload a CSV (up to 25 MB) or choose a sample. CSVs need a unique header, at least two columns, 30–50,000 data rows, consistent row widths and at least one two-value categorical target. The delimiter is inferred from the header. Columns with at least 95% numeric non-empty values and more than two distinct values are treated as numeric; missing numeric values are filled with the column mean, while empty category cells become “NA”.</li><li><b>Configure:</b> choose the target, output row count (10–50,000), desired minority percentage (0.5–50%, or leave blank to preserve its source share), generator and trust target. The local regex request parser recognizes row counts, percentages, trust thresholds, generator names, banking/healthcare sample keywords, class names and simple derived-column expressions. Sample keywords load a built-in dataset only when none is already loaded. It is not an AI model and may not understand other phrasing.</li><li><b>Generate and score:</b> create candidate rows, compare them with the input data, and optionally try alternate settings. The highest trust score is kept.</li><li><b>Review and export:</b> inspect the score, charts and preview, then export the selected synthetic rows as a CSV. Derived columns from a request are included in export but not in evaluation scores.</li></ol></div>
+<div class="card"><h3>Generation algorithms</h3><div class="method-grid">
+<article class="method"><h4>Independent sampling</h4><p>For each target class, numeric columns are sampled from separate normal distributions using that class's mean and standard deviation. Categorical columns are sampled independently using their observed category frequencies. This is fast, but does not preserve relationships between columns.</p></article>
+<article class="method"><h4>Gaussian (multivariate)</h4><p>Within each target class, numeric columns are sampled together from a multivariate normal distribution. A covariance matrix captures linear numeric relationships; Cholesky decomposition turns independent normal draws into correlated values. Categorical columns are still sampled separately. Numeric outputs are clipped to observed ranges and integer-like columns are rounded.</p></article>
+<article class="method"><h4>Bootstrap + noise</h4><p>Within each target class, a real row is sampled with replacement. Its numeric values receive Gaussian noise scaled by each column's standard deviation and the chosen noise slider; categorical values stay from that same sampled row. This retains real mixed-column combinations, but can remain close to source records.</p></article>
+<article class="method"><h4>Minority-class control</h4><p>The least frequent target value is treated as the minority class. The requested percentage sets its count in the synthetic output; remaining rows use the other class. If left blank, the source dataset's minority share is retained.</p></article>
+<article class="method"><h4>Source filters and calculated columns</h4><p>Generation filters use one condition per line and combine them with AND. Numeric columns support =, !=, &lt;, &lt;=, &gt; and &gt;=; categorical columns support exact = and !=. Calculated columns support sum, diff, product, ratio, bucket and numeric threshold flag formulas. They are added after generation and do not affect quality scores.</p></article>
+<article class="method"><h4>Automatic derived features</h4><p>Choose up to 100 extra columns. Features are computed from the generated rows using numeric scaling and buckets, category indicators, pairwise numeric combinations, then weighted combinations as needed to reach the requested count. They can be redundant and are not independent new measurements or a substitute for domain-defined attributes.</p></article>
+</div></div>
+<div class="card"><h3>How quality is measured</h3><div class="method-grid">
+<article class="method"><h4>Fidelity (F)</h4><p>Numeric columns use the Kolmogorov–Smirnov distance between distributions; categorical columns use total variation distance between category frequencies. These become a distribution similarity. Mean and standard-deviation differences are normalized by the real column's standard deviation. When at least two numeric columns exist, average absolute correlation differences add a correlation similarity. The available similarities are averaged into F (0–100).</p></article>
+<article class="method"><h4>Utility (U)</h4><p>A small JavaScript logistic-regression classifier predicts the minority target class. Numeric features are standardized and categorical features are one-hot encoded (up to 20 categories per feature). A 70/30 split holds out real rows. TRTR trains on real training rows; TSTR trains on synthetic rows; both are tested on the same held-out real rows. U compares their AUC scores, capped at 100.</p></article>
+<article class="method"><h4>Privacy (P)</h4><p>In standardized feature space, the app compares each synthetic row's nearest distance to a sample of real records with a real-to-real nearest-neighbor baseline. It also checks for exact row copies. Greater distance relative to the baseline and fewer exact copies raise this empirical score. It is not a formal privacy or re-identification guarantee.</p></article>
+<article class="method"><h4>Trust and self-repair</h4><p><code>Trust = 0.35 × F + 0.40 × U + 0.25 × P</code>. With self-repair enabled, the app tries the selected configuration and a small set of built-in Gaussian/bootstrap/independent alternatives. It stops if the target is met; otherwise it retains the candidate with the highest trust score.</p></article>
+</div></div>
+<div class="grid2"><div class="card"><h3 class="wc">Not implemented</h3><ul class="ls"><li>CTGAN / TVAE deep generative models</li><li>LLM-based or RAG request understanding</li><li>Formal differential privacy guarantees</li><li>Multi-class and regression utility tasks</li><li>Multi-table / time-series data</li></ul></div>
+<div class="card"><h3>CSV export</h3><p class="mut">Use “Export synthetic CSV” from the Dashboard or Evaluation page after generation. The file includes the selected synthetic rows and any manually or automatically derived columns. Input data is not uploaded; processing stays in this browser.</p></div></div>
+</section>
+</main><div id="toast"></div>
+<script src="app.js"></script></body></html>
